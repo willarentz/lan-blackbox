@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Dashboard</h1>
+</div>
+
+<!-- System Status Section -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-light">
+                <i class="bi bi-router"></i> Router Log Status
+            </div>
+            <div class="card-body">
+                {% if syslog_status %}
+                    <h5 class="card-title text-success"><i class="bi bi-check-circle-fill"></i> Active</h5>
+                    <p class="card-text">
+                        <strong>Last Event:</strong> {{ syslog_status.ts }}<br>
+                        <small class="text-muted">Type: {{ syslog_status.event_type }} | Reason: {{ syslog_status.reason or 'N/A' }}</small>
+                    </p>
+                {% else %}
+                    <h5 class="card-title text-muted"><i class="bi bi-question-circle-fill"></i> Unknown</h5>
+                    <p class="card-text text-muted">No router logs have been received yet. Ensure your router is configured to send syslog to this device on port 5514/udp.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div class="d-flex justify-content-end mb-2">
+    <div class="btn-group" role="group" aria-label="Time Range">
+        <button type="button" class="btn btn-sm btn-outline-secondary active" onclick="loadCharts('1h')" id="btn-1h">1h</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadCharts('24h')" id="btn-24h">24h</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadCharts('7d')" id="btn-7d">7d</button>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <!-- Row 1: Real-time Health -->
+    <div class="col-lg-6 mb-3">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-activity"></i> Gateway Health</span>
+            </div>
+            <div class="card-body">
+                <canvas id="pingChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 mb-3">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-broadcast"></i> mDNS Activity</span>
+            </div>
+            <div class="card-body">
+                <canvas id="mdnsChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <!-- Row 2: Capacity & Usage -->
+    <div class="col-lg-6 mb-3">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-speedometer2"></i> Internet Speed
+            </div>
+            <div class="card-body">
+                <canvas id="speedChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 mb-3">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-sort-down"></i> Top Talkers (Last Minute)
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Device</th>
+                                <th>Packets</th>
+                                <th>Bytes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="talkersTableBody">
+                            <tr><td colspan="3" class="text-center p-3">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h3 mb-3">Recent Incidents</h2>
+
+{% if incidents %}
+    <div class="row">
+    {% for inc in incidents %}
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card h-100 border-start border-5 {% if inc.end_ts %}border-success{% else %}border-danger{% endif %}">
+                <div class="card-body">
+                    <h5 class="card-title d-flex justify-content-between align-items-center">
+                        <a href="/incident/{{ inc.id }}" class="text-decoration-none text-dark">{{ inc.diagnosis }}</a>
+                        {% if not inc.end_ts %}
+                        <span class="badge bg-danger">Ongoing</span>
+                        {% else %}
+                        <span class="badge bg-success">Resolved</span>
+                        {% endif %}
+                    </h5>
+                    <p class="card-text text-muted small">
+                        <strong>Incident #{{ inc.id }}</strong><br>
+                        <i class="bi bi-clock"></i> Started: {{ inc.start_ts }}<br>
+                        {% if inc.end_ts %}
+                        <i class="bi bi-check-circle"></i> Ended: {{ inc.end_ts }}
+                        {% endif %}
+                    </p>
+                    <p class="card-text">
+                        <strong>Triggers:</strong> 
+                        {% if inc.triggers %}
+                            {{ inc.triggers }}
+                        {% else %}
+                            <span class="text-muted fst-italic">No triggers detailed</span>
+                        {% endif %}
+                    </p>
+                    <a href="/incident/{{ inc.id }}" class="btn btn-outline-primary btn-sm stretched-link">View Details</a>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-info" role="alert">
+        <h4 class="alert-heading">No Incidents Yet</h4>
+        <p>The system hasn't detected any network anomalies yet. Sit back and relax!</p>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+let pingChart = null;
+let mdnsChart = null;
+let speedChart = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadCharts('1h');
+});
+
+function loadCharts(range) {
+    // Update active button state
+    document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('btn-' + range).classList.add('active');
+
+    fetch('/api/stats?range=' + range)
+        .then(response => response.json())
+        .then(data => {
+            renderPingChart(data.ping);
+            renderMdnsChart(data.mdns);
+            renderSpeedChart(data.speed);
+            renderTalkersTable(data.talkers);
+        });
+}
+
+function renderPingChart(data) {
+    const ctx = document.getElementById('pingChart').getContext('2d');
+    
+    // Format label based on range density
+    // If data points > 100, show less verbose timestamp
+    const labels = data.map(d => {
+        const date = new Date(d.ts);
+        // Simple heuristic: if range is 7d (data length ~168), show Date + Time
+        if (data.length > 200) return date.toLocaleString([], {month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit'});
+        return date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    });
+    
+    if (pingChart) pingChart.destroy();
+
+    pingChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Latency (ms)',
+                    data: data.map(d => d.avg_ms),
+                    borderColor: '#0d6efd',
+                    yAxisID: 'y',
+                    tension: 0.1,
+                    pointRadius: 0
+                },
+                {
+                    label: 'Jitter (ms)',
+                    data: data.map(d => d.jitter_ms || 0),
+                    borderColor: '#fd7e14', 
+                    borderDash: [5, 5],
+                    yAxisID: 'y',
+                    tension: 0.1,
+                    pointRadius: 0
+                },
+                {
+                    label: 'Packet Loss (%)',
+                    data: data.map(d => d.loss_pct),
+                    borderColor: '#dc3545',
+                    backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                    fill: true,
+                    yAxisID: 'y1',
+                    tension: 0.1,
+                    pointRadius: 0
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+                y: { type: 'linear', display: true, position: 'left', title: {display: true, text: 'ms'} },
+                y1: { type: 'linear', display: true, position: 'right', title: {display: true, text: '% Loss'}, grid: {drawOnChartArea: false}, min: 0, max: 100 }
+            }
+        }
+    });
+}
+
+function renderMdnsChart(data) {
+    const ctx = document.getElementById('mdnsChart').getContext('2d');
+    const labels = data.map(d => {
+        const date = new Date(d.ts);
+        if (data.length > 200) return date.toLocaleString([], {month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit'});
+        return date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    });
+    
+    if (mdnsChart) mdnsChart.destroy();
+    
+    mdnsChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'mDNS Rate (pps)',
+                data: data.map(d => d.pps),
+                borderColor: '#198754',
+                backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, title: {display: true, text: 'Packets / sec'} }
+            }
+        }
+    });
+}
+
+function renderSpeedChart(data) {
+    const ctx = document.getElementById('speedChart').getContext('2d');
+    const labels = data.map(d => new Date(d.ts).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'}));
+    
+    if (speedChart) speedChart.destroy();
+
+    speedChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Download (Mbps)',
+                    data: data.map(d => d.download_mbps),
+                    backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                    borderColor: 'rgba(13, 110, 253, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Upload (Mbps)',
+                    data: data.map(d => d.upload_mbps),
+                    backgroundColor: 'rgba(102, 16, 242, 0.7)',
+                    borderColor: 'rgba(102, 16, 242, 1)',
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, title: {display: true, text: 'Mbps'} }
+            }
+        }
+    });
+}
+
+function renderTalkersTable(data) {
+    const tbody = document.getElementById('talkersTableBody');
+    tbody.innerHTML = '';
+    
+    if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center p-3 text-muted">No traffic data yet.</td></tr>';
+        return;
+    }
+    
+    data.forEach(t => {
+        const row = document.createElement('tr');
+        let size = t.tx_bytes;
+        let unit = 'B';
+        if (size > 1024) { size /= 1024; unit = 'KB'; }
+        if (size > 1024) { size /= 1024; unit = 'MB'; }
+        
+        row.innerHTML = `
+            <td class="ps-3">
+                <span class="fw-bold">${t.device_name}</span><br>
+                <small class="text-muted font-monospace" style="font-size: 0.8em;">${t.mac}</small>
+            </td>
+            <td>${t.tx_pkts}</td>
+            <td>${size.toFixed(1)} ${unit}</td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+</script>
+{% endblock %}

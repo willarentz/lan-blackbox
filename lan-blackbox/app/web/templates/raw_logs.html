@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Raw Router Logs - LAN Blackbox{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Raw Router Logs</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="location.reload()">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+    </div>
+</div>
+
+<div class="alert alert-light border">
+    <small class="text-muted">Showing last 1000 messages.</small>
+</div>
+
+<div class="card bg-dark text-light font-monospace">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-sm table-striped mb-0" style="font-size: 0.85em;">
+                <thead>
+                    <tr>
+                        <th scope="col" style="width: 180px;">Timestamp</th>
+                        <th scope="col" style="width: 140px;">Host</th>
+                        <th scope="col">Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td class="text-secondary">{{ log.ts }}</td>
+                        <td class="text-info">{{ log.host }}</td>
+                        <td class="text-break">{{ log.message }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="3" class="text-center text-muted p-4">No raw logs collected yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

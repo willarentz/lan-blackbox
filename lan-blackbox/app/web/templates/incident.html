@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Incident #{{ incident.id }} - LAN Blackbox{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Incident #{{ incident.id }}</li>
+  </ol>
+</nav>
+
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4 class="mb-0">{{ diagnosis }}</h4>
+        {% if not incident.end_ts %}
+        <span class="badge bg-danger rounded-pill">Ongoing</span>
+        {% else %}
+        <span class="badge bg-success rounded-pill">Resolved</span>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        <p class="text-muted border-bottom pb-2"><strong>Classification:</strong> Incident #{{ incident.id }}</p>
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Started:</strong> {{ incident.start_ts }}</p>
+                <p><strong>Ended:</strong> {{ incident.end_ts or 'Ongoing' }}</p>
+            </div>
+            <div class="col-md-6">
+                 <h5>Triggers</h5>
+                 <ul class="list-group list-group-flush">
+                    {% for trigger in triggers %}
+                        {% if 'Router Health Alert' in trigger or 'collapse' in trigger or 'flood' in trigger or 'DHCP Storm' in trigger or 'DHCP Rejection' in trigger %}
+                            <li class="list-group-item list-group-item-danger fw-bold">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ trigger }}
+                            </li>
+                        {% else %}
+                            <li class="list-group-item text-muted small">
+                                <i class="bi bi-info-circle me-2"></i>{{ trigger }}
+                            </li>
+                        {% endif %}
+                    {% else %}
+                        <li class="list-group-item text-muted">No specific trigger details available.</li>
+                    {% endfor %}
+                 </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h3 class="mb-3">Top Suspects</h3>
+<p class="text-muted">Devices ranked by likelihood of causing this incident.</p>
+
+{% if suspects %}
+    <div class="list-group">
+    {% for s in suspects %}
+        <div class="list-group-item list-group-item-action">
+            <div class="d-flex w-100 justify-content-between">
+                <h5 class="mb-1 font-monospace">{{ s.mac }}</h5>
+                <span class="badge bg-warning text-dark rounded-pill">Score: {{ s.total_score|int }}</span>
+            </div>
+            <p class="mb-1">Reasons:</p>
+            <ul class="mb-1">
+                {% for reason in s.reasons %}
+                    <li>{{ reason }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-secondary">
+        No specific suspects identified yet (or scoring hasn't run).
+    </div>
+{% endif %}
+{% endblock %}

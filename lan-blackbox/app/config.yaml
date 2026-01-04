@@ -1,0 +1,38 @@
+network:
+  lan_cidr: 192.168.2.0/24
+  gateway_ip: 192.168.2.1
+  ping_targets: [192.168.2.1, 1.1.1.1]
+  dns_targets: [192.168.2.1, 1.1.1.1, 8.8.8.8]
+interfaces:
+  capture_iface: eth0
+sampling:
+  ping_interval_sec: 1
+  dns_interval_sec: 5
+  arp_interval_sec: 5
+  mdns_sample_window_sec: 10
+  speedtest_interval_minutes: 60
+incident_thresholds:
+  gw_loss_trigger_pct: 5
+  gw_loss_window_sec: 30
+  dns_fail_trigger_count: 3
+  mdns_rate_high_pps: 2000
+  mdns_rate_low_pps: 1
+  arp_changes_trigger: 10
+  wifi_deauth_burst_trigger: 20
+  dhcp_storm_trigger: 15 # Events per minute per device
+capture:
+  enable_pcap: true
+  pcap_rotate_sec: 60
+  pcap_keep_files: 120
+  pcap_filter: "arp or (udp port 5353) or (udp port 67 or 68) or (udp port 1900)"
+  # Retention policy for PCAP files
+  enable_pcap_cleanup: true
+  pcap_retention_days: 3
+storage:
+  sqlite_path: logs/lanbb.sqlite
+router_logs:
+  syslog_port: 5514
+  syslog_host: 0.0.0.0
+  # router_syslog_path: logs/syslog-router.log
+web_server:
+  port: 8989

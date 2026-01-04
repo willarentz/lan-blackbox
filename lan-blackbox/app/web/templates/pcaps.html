@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}PCAP Files - LAN Blackbox{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Packet Captures (PCAP)</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deletePcaps()">
+            <i class="bi bi-trash"></i> Delete All
+        </button>
+    </div>
+</div>
+
+<p class="lead">These files contain raw network traffic captured during operation. Download and open them in Wireshark for deep analysis.</p>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Filename</th>
+                        <th scope="col">Size</th>
+                        <th scope="col" class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for file in files %}
+                    <tr>
+                        <td class="font-monospace">{{ file.name }}</td>
+                        <td>{{ "%.2f"|format(file.size_mb) }} MB</td>
+                        <td class="text-end">
+                            <a href="/pcaps/{{ file.name }}" class="btn btn-sm btn-primary">
+                                <i class="bi bi-download"></i> Download
+                            </a>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="3" class="text-center text-muted">No PCAP files found.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+async function deletePcaps() {
+    if (confirm("Are you sure you want to DELETE ALL PCAP files? This cannot be undone.")) {
+        try {
+            const response = await fetch('/api/delete_pcaps', { method: 'POST' });
+            const result = await response.json();
+            if (response.ok) {
+                alert(result.message);
+                location.reload();
+            } else {
+                alert("Error: " + result.detail);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert("Failed to communicate with server.");
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+# Git files
+.git
+.gitignore
+
+# Docker files
+Dockerfile
+docker-compose.yml
+
+# Python cache
+__pycache__
+*.pyc
+
+# Local logs and data
+logs

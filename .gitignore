@@ -1,0 +1,12 @@
+
+__pycache__/
+*.py[cod]
+*.class
+venv/
+.env
+logs/lanbb.sqlite
+logs/lanbb.sqlite-wal
+logs/lanbb.sqlite-shm
+logs/pcap/*.pcap
+.DS_Store
+

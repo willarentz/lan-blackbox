@@ -1,0 +1,48 @@
+version: '3.3'
+
+services:
+  lan-blackbox:
+    build: .
+    container_name: lan-blackbox
+    restart: unless-stopped
+    # ENABLE THIS ON PI: Allows the container to see real network traffic and be reached on port 8989
+    network_mode: "host"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ./logs:/opt/lan-blackbox/logs
+    # Ports are ignored in host mode, but useful documentation
+    # ports:
+    #   - "8989:8989"
+    #   - "5514:5514/udp"
+
+  tcpdump:
+    build:
+      context: ./tcpdump-service
+      dockerfile: Dockerfile
+    container_name: lan-blackbox-tcpdump
+    restart: unless-stopped
+    # ENABLE THIS ON PI: Critical for capturing traffic on the physical interface
+    network_mode: "host"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ./logs/pcap:/pcap
+    # Standard LAN monitoring filter (ARP, mDNS, DHCP, SSDP)
+    command:
+      - "-i"
+      - "eth0"
+      - "-n"
+      - "-G"
+      - "60"
+      - "-W"
+      - "120"
+      - "-w"
+      - "/pcap/lanbb_%Y%m%d_%H%M%S.pcap"
+      - "arp or (udp port 5353) or (udp port 67 or 68) or (udp port 1900)"
+
+volumes:
+  logs:
+  pcap:
